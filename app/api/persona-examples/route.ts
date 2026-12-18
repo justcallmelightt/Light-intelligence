@@ -1,6 +1,6 @@
 import { del, get, put } from "@vercel/blob";
 import { readBoundedJson } from "../read-bounded-json";
-import { isRateLimited, isSameOrigin } from "../request-security";
+import { isSameOrigin, rateLimitResponse } from "../request-security";
 import {
   MAX_PERSONA_EXAMPLES,
   type PersonaExample,
@@ -83,6 +83,8 @@ const unavailable = () =>
 
 export async function GET(request: Request) {
   if (!storeIsConfigured()) return unavailable();
+  const limited = await rateLimitResponse(request, "persona-read", privateHeaders, { code: "RATE_LIMITED" });
+  if (limited) return limited;
 
   const profileId = readProfileId(
     new URL(request.url).searchParams.get("profileId"),
@@ -117,12 +119,8 @@ export async function PUT(request: Request) {
   if (!isSameOrigin(request)) {
     return Response.json({ code: "FORBIDDEN" }, { status: 403, headers: privateHeaders });
   }
-  if (isRateLimited(request, "persona-write", 20)) {
-    return Response.json(
-      { code: "RATE_LIMITED" },
-      { status: 429, headers: { ...privateHeaders, "Retry-After": "60" } },
-    );
-  }
+  const limited = await rateLimitResponse(request, "persona-write", privateHeaders, { code: "RATE_LIMITED" });
+  if (limited) return limited;
   if (!storeIsConfigured()) return unavailable();
 
   try {
