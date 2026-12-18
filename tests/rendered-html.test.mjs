@@ -118,7 +118,9 @@ test("keeps Persona evidence and privacy guardrails explicit", async () => {
     "utf8",
   );
   assert.match(requestSecurity, /function isSameOrigin/);
-  assert.match(requestSecurity, /function isRateLimited/);
+  assert.match(requestSecurity, /function rateLimitResponse/);
+  assert.match(requestSecurity, /scope: "global"/);
+  assert.match(route, /rateLimitResponse\(request, "chat"/);
   assert.match(systemPrompt, /실제 권율 본인이 아니라/);
   assert.match(systemPrompt, /확인되지 않은 율의 경험/);
   assert.match(systemPrompt, /율이 직접 검토한 Persona 예시/);
@@ -130,6 +132,8 @@ test("keeps Persona evidence and privacy guardrails explicit", async () => {
     "utf8",
   );
   assert.match(feedbackRoute, /access: "private"/);
+  assert.match(feedbackRoute, /rateLimitResponse\(request, "persona-read"/);
+  assert.match(feedbackRoute, /rateLimitResponse\(request, "persona-write"/);
   assert.match(feedbackRoute, /BLOB_READ_WRITE_TOKEN/);
   assert.match(feedbackRoute, /await del\(pathnameFor\(profileId\)\)/);
   assert.match(feedbackRoute, /readBoundedJson\(request, MAX_REQUEST_BYTES\)/);

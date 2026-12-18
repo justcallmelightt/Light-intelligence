@@ -10,7 +10,7 @@ import type { PersonaSettings } from "../../persona-engine";
 import { classifyGeminiError } from "../../chat-failure";
 import { DEFAULT_CHAT_MODEL, isChatModelId } from "../../ai/chat-models";
 import { readBoundedJson } from "../read-bounded-json";
-import { isRateLimited, isSameOrigin } from "../request-security";
+import { isSameOrigin, rateLimitResponse } from "../request-security";
 
 export const maxDuration = 30;
 
@@ -20,7 +20,6 @@ const MAX_TOTAL_LENGTH = 20_000;
 const MAX_EXAMPLE_PROMPT_LENGTH = 1_200;
 const MAX_EXAMPLE_RESPONSE_LENGTH = 2_000;
 const MAX_EXAMPLE_NOTE_LENGTH = 500;
-const RATE_LIMIT_REQUESTS = 12;
 const MAX_REQUEST_BYTES = 128 * 1024;
 
 const DEFAULT_SETTINGS: PersonaSettings = {
@@ -141,12 +140,8 @@ export async function POST(request: Request) {
     );
   }
 
-  if (isRateLimited(request, "chat", RATE_LIMIT_REQUESTS)) {
-    return Response.json(
-      { code: "RATE_LIMITED", message: "Please wait before trying again." },
-      { status: 429, headers: { ...responseHeaders, "Retry-After": "60" } },
-    );
-  }
+  const limited = await rateLimitResponse(request, "chat", responseHeaders);
+  if (limited) return limited;
 
   if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
     return Response.json(
