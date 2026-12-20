@@ -21,8 +21,8 @@
     "lucide-react": "^1.25.0",
     "motion": "^12.42.2",
     "next": "16.5.3",
-    "react": "19.2.9",
-    "react-dom": "19.2.9",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1"
   },
@@ -34,13 +34,13 @@
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.0.2",
-    "@vitejs/plugin-rsc": "0.5.26",
+    "@vitejs/plugin-rsc": "0.5.41",
     "eslint": "9.39.4",
     "eslint-config-next": "16.5.3",
-    "react-server-dom-webpack": "19.2.9",
+    "react-server-dom-webpack": "19.3.1",
     "tailwindcss": "4.2.1",
     "typescript": "5.9.3",
-    "vinext": "0.0.50",
+    "vinext": "1.4.9",
     "vite": "8.4.4",
     "wrangler": "4.176.0"
   },
@@ -48,6 +48,7 @@
   "overrides": {
     "@vercel/cli-config": {
       "zod": "^4.6.6"
-    }
+    },
+    "fflate": "0.7.5"
   }
 }
