@@ -185,7 +185,8 @@ export async function POST(request: Request) {
       system: buildSystemPrompt(readSettings(body.settings), personaExamples),
       messages,
       temperature: 0.85,
-      maxOutputTokens: 1_200,
+      // Gemini는 생각하는 데 쓴 토큰도 이 한도에 포함한다.
+      maxOutputTokens: 4_096,
       providerOptions: {
         google: {
           thinkingConfig: {
@@ -210,6 +211,11 @@ export async function POST(request: Request) {
               controller.enqueue(encoder.encode(`${JSON.stringify({
                 type: "error",
                 code: classifyGeminiError(part.error),
+              })}\n`));
+            } else if (part.type === "finish") {
+              controller.enqueue(encoder.encode(`${JSON.stringify({
+                type: "finish",
+                reason: part.finishReason,
               })}\n`));
             }
           }

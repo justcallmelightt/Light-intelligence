@@ -40,6 +40,12 @@ import {
   type ChatFailureCode,
 } from "./chat-failure";
 import {
+  CLARIFY_MESSAGE,
+  CONTINUE_PROMPT,
+  isIncompleteFinish,
+  needsClarification,
+} from "./chat-input";
+import {
   MAX_PERSONA_EXAMPLES,
   type PersonaExample,
 } from "./ai/persona-examples";
@@ -60,7 +66,8 @@ type ChatMessage = {
   content: string;
   thoughtSummary?: string;
   fallbackCode?: ChatFailureCode;
-  source?: "gemini" | "local";
+  source?: "gemini" | "local" | "guide";
+  incomplete?: boolean;
   model?: ChatModelId;
   trace?: PersonaTrace;
   feedback?: FeedbackValue;
@@ -487,7 +494,7 @@ export default function Home() {
     const retryPrompt = retryOriginal ? messages[retryIndex - 1] : undefined;
     if (retryMessageId && (
       retryOriginal?.role !== "assistant" ||
-      retryOriginal.source !== "local" ||
+      (retryOriginal.source !== "local" && !retryOriginal.incomplete) ||
       retryPrompt?.role !== "user"
     )) return;
 
@@ -500,6 +507,18 @@ export default function Home() {
       content,
     };
 
+    if (!retryOriginal && needsClarification(content, messages.length > 0)) {
+      shouldAutoScrollRef.current = true;
+      setMessages([...messages, userMessage, {
+        id: createId(),
+        role: "assistant",
+        content: CLARIFY_MESSAGE,
+        source: "guide",
+      }]);
+      setInput("");
+      return;
+    }
+
     const conversation = retryOriginal
       ? messages.slice(0, retryIndex).slice(-16)
       : [...messages, userMessage].slice(-16);
@@ -510,6 +529,7 @@ export default function Home() {
         content: "",
         source: "gemini",
         fallbackCode: undefined,
+        incomplete: undefined,
         thoughtSummary: undefined,
       }]);
     } else {
@@ -524,6 +544,7 @@ export default function Home() {
     const controller = new AbortController();
     responseControllerRef.current = controller;
     let failureCode: ChatFailureCode = "NETWORK_ERROR";
+    let receivedText = false;
 
     try {
       const response = await fetch("/api/chat", {
@@ -573,11 +594,15 @@ export default function Home() {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let pending = "";
-      let receivedText = false;
       let streamErrorCode: ChatFailureCode | null = null;
+      let finishReason: unknown = null;
       const consumeLine = (line: string) => {
         if (!line.trim()) return;
-        const event = JSON.parse(line) as { type: string; text?: string; code?: unknown };
+        const event = JSON.parse(line) as { type: string; text?: string; code?: unknown; reason?: unknown };
+        if (event.type === "finish") {
+          finishReason = event.reason;
+          return;
+        }
         if (event.type === "error") {
           streamErrorCode = isChatFailureCode(event.code) ? event.code : "AI_UNAVAILABLE";
           return;
@@ -613,6 +638,11 @@ export default function Home() {
         failureCode = streamErrorCode ?? "AI_UNAVAILABLE";
         throw new Error("Gemini stream did not complete");
       }
+      if (isIncompleteFinish(finishReason)) {
+        setMessages((current) => current.map((message) =>
+          message.id === assistantId ? { ...message, incomplete: true } : message,
+        ));
+      }
     } catch (error) {
       if (controller.signal.aborted) {
         if (retryOriginal) {
@@ -620,6 +650,15 @@ export default function Home() {
             message.id === assistantId ? retryOriginal : message,
           ));
         }
+        return;
+      }
+      if (receivedText || retryOriginal?.incomplete) {
+        // 받은 글은 버리지 않고 끊긴 답으로 남긴다.
+        setMessages((current) => current.map((message) => {
+          if (message.id !== assistantId) return message;
+          return receivedText ? { ...message, incomplete: true } : retryOriginal ?? message;
+        }));
+        console.info("Gemini reply was cut off; keeping the partial text.", error);
         return;
       }
       const assistantMessage: ChatMessage = {
@@ -968,7 +1007,7 @@ export default function Home() {
                           <span>
                             {message.source === "gemini"
                               ? `${message.model ? CHAT_MODELS[message.model].label : "Gemini"} · AI 응답`
-                              : "Local fallback"}
+                              : message.source === "guide" ? "입력 확인" : "Local fallback"}
                           </span>
                         </div>
                       )}
@@ -1002,6 +1041,42 @@ export default function Home() {
                                 <RotateCcw size={13} aria-hidden="true" />
                                 Gemini로 다시 시도
                               </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {message.role === "assistant" && message.incomplete && (
+                        <div className="fallback-notice" role="note">
+                          <Info size={15} aria-hidden="true" />
+                          <div>
+                            <p>답이 중간에 끊겼어.</p>
+                            {message.id === messages.at(-1)?.id && (
+                              <div className="fallback-actions">
+                                <button
+                                  className="fallback-retry pressable"
+                                  type="button"
+                                  disabled={isResponding}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    void submitMessage(CONTINUE_PROMPT);
+                                  }}
+                                >
+                                  이어서 받기
+                                </button>
+                                <button
+                                  className="fallback-retry pressable"
+                                  type="button"
+                                  disabled={isResponding}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    void submitMessage(undefined, message.id);
+                                  }}
+                                >
+                                  <RotateCcw size={13} aria-hidden="true" />
+                                  다시 받기
+                                </button>
+                              </div>
                             )}
                           </div>
                         </div>

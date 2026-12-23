@@ -1052,6 +1052,12 @@ button:not(:disabled) {
   cursor: pointer;
 }
 
+.fallback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
 .fallback-retry:disabled {
   opacity: 0.5;
   cursor: default;
