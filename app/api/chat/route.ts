@@ -185,8 +185,7 @@ export async function POST(request: Request) {
       system: buildSystemPrompt(readSettings(body.settings), personaExamples),
       messages,
       temperature: 0.85,
-      // Gemini는 생각하는 데 쓴 토큰도 이 한도에 포함한다.
-      maxOutputTokens: 4_096,
+      maxOutputTokens: 1_200,
       providerOptions: {
         google: {
           thinkingConfig: {
