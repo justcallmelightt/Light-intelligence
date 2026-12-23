@@ -52,11 +52,21 @@ Local 위키에 표시되는 `나만 보기`, `친한 사람` 등의 공개 범�
 
 ## 비밀 정보는 공개 코드에 두지 않습니다.
 
-Gemini API Key와 서비스 운영에 필요한 비밀값은 Client 코드나 Git 저장소에 포함하지 않습니다. 실제 API Key는 Server 환경 변수에서만 읽으며, Client Bundle에 노출하지 않습니다.
+Gemini API Key, Upstash Redis 토큰과 Vercel Blob 접근에 필요한 자격 증명은 Vercel의 서버 환경 변수 또는 플랫폼이 제공하는 서버 자격 증명으로 관리합니다. 실제 비밀값은 브라우저 번들이나 Git 저장소에 포함하지 않습니다.
 
 공개 저장소에는 예시 환경 변수와 공개해도 안전한 구성만 포함합니다. 중요한 권한을 가진 Key와 개인 인증 정보는 Server에서만 사용합니다.
 
 Chat API는 동일 출처 요청을 확인하고, 입력 길이와 최근 대화 수를 제한하며, 과도한 호출에 기본 Rate Limit을 적용합니다.
+
+## 적용된 보안 기술
+
+Light Intelligence는 서비스 운영과 채팅·Persona 저장소 API 보호에 다음 기술과 설정을 적용합니다.
+
+- **2FA · 개발 및 운영 계정 보호** — 프로젝트 개발과 운영에 사용하는 모든 관리자 외부 서비스 계정에는 2단계 인증(2FA)을 적용합니다.
+- **Upstash Redis · 분산 호출 제한(Rate Limiting)** — Upstash Redis가 설정된 환경에서 채팅, Persona 읽기와 쓰기 요청을 방문자별로 제한하고 서비스 전체의 사용량을 함께 관리합니다. 접속 IP의 원문 대신 HMAC-SHA-256으로 만든 식별자와 요청 횟수, 제한 구간을 Redis에 사용하며, 구간이 지나면 제한 키에 설정된 만료 시간이 적용됩니다. Redis를 이용할 수 없으면 서버 인스턴스별 메모리 제한으로 전환되므로 서비스 전체 한도의 일관성은 낮아질 수 있습니다.
+- **Vercel Blob · 비공개 저장소 및 요청 검증** — 채팅과 Persona 쓰기 API는 동일 출처를 확인하고, 요청 본문의 크기와 입력 형식을 검증합니다. Persona 읽기와 쓰기는 별도 호출 제한을 적용합니다. 비공개 Vercel Blob은 서버에서만 읽고 쓰며, 배포 환경의 OIDC 자격 증명 또는 서버 접근 토큰으로 연결합니다. Persona API의 프로필 식별자 확인은 사용자 계정 인증과 별개의 방식입니다.
+- **CSP · 브라우저 보안 헤더** — Content Security Policy(CSP)의 `frame-ancestors`, `base-uri`, `object-src`, `form-action` 및 X-Frame-Options를 통해 외부 프레임 삽입과 일부 위험한 브라우저 동작을 제한합니다. X-Content-Type-Options, Referrer-Policy 및 Permissions-Policy도 적용합니다. 현재 CSP는 스크립트와 스타일의 전체 출처 제한까지 적용하는 정책은 아닙니다.
+- **의존성 보안 업데이트** — Next.js, React 및 빌드 도구의 알려진 의존성 취약점에 대응하기 위해 패치 버전으로 갱신했습니다. 이후 변경되는 취약점은 계속 점검해야 합니다.
 
 ## 안정성과 신뢰성은 AI 기능의 일부입니다.
 
