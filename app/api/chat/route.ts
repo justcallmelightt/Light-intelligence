@@ -211,6 +211,11 @@ export async function POST(request: Request) {
                 type: "error",
                 code: classifyGeminiError(part.error),
               })}\n`));
+            } else if (part.type === "finish") {
+              controller.enqueue(encoder.encode(`${JSON.stringify({
+                type: "finish",
+                reason: part.finishReason,
+              })}\n`));
             }
           }
         } catch (error) {
